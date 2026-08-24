@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+import androidx.core.content.ContextCompat
+
 sealed class WifiDirectState {
     object Idle : WifiDirectState()
     object Discovering : WifiDirectState()
@@ -124,8 +126,17 @@ class WifiDirectManager(
             addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
             addAction(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION)
         }
-        context.registerReceiver(receiver, intentFilter)
-        isReceiverRegistered = true
+        try {
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                intentFilter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            isReceiverRegistered = true
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to register WiFi Direct receiver: ${e.message}")
+        }
     }
 
     fun startDiscovery() {
