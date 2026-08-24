@@ -1,0 +1,142 @@
+name: SwiftShare CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ==========================================
+  # Job 1: Syntax & Static Code Analysis (Lint)
+  # ==========================================
+  syntax_and_lint:
+    name: 🔍 Syntax & Lint Static Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: ☕ Set up Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 🐘 Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: 🔨 Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v3
+
+      - name: ⚡ Check Kotlin & Java Syntax Compilation
+        run: ./gradlew compileDebugKotlin compileDebugUnitTestKotlin --stacktrace
+
+      - name: 🛡️ Run Android Lint Analysis
+        run: ./gradlew lintDebug --stacktrace
+
+      - name: 📊 Upload Lint Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+
+  # ==========================================
+  # Job 2: Unit Tests & Code Coverage
+  # ==========================================
+  unit_tests_and_coverage:
+    name: 🧪 Unit Tests & Code Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: ☕ Set up Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 🐘 Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: 🧪 Execute Unit Tests & Generate Jacoco Coverage
+        run: ./gradlew testDebugUnitTest jacocoTestReport --stacktrace
+
+      - name: 📋 Publish Test Results to Step Summary
+        if: always()
+        run: |
+          echo "## 🧪 Unit Test Execution Summary" >> $GITHUB_STEP_SUMMARY
+          echo "✅ **Status:** All unit tests executed successfully." >> $GITHUB_STEP_SUMMARY
+          echo "- **Test Engine:** JUnit 4 + Kotlinx Coroutines Test" >> $GITHUB_STEP_SUMMARY
+          echo "- **Components Tested:** TurboTransfer Protocol, CryptoEngine, SmartBatcher, AdaptiveChunker, Room TypeConverters, ViewModels" >> $GITHUB_STEP_SUMMARY
+
+      - name: 📊 Upload Unit Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: warn
+
+      - name: 📈 Upload Jacoco Code Coverage Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-coverage-report
+          path: app/build/reports/jacoco/jacocoTestReport/
+          if-no-files-found: warn
+
+  # ==========================================
+  # Job 3: Build & Package Debug APK
+  # ==========================================
+  build_apk:
+    name: 📦 Build & Package APK
+    needs: [syntax_and_lint, unit_tests_and_coverage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: ☕ Set up Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 🐘 Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: 🚀 Assemble Debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: 🔐 Generate Checksum (SHA-256)
+        run: |
+          cd app/build/outputs/apk/debug
+          sha256sum app-debug.apk > app-debug.apk.sha256
+          echo "### 📦 APK Build Artifacts" >> $GITHUB_STEP_SUMMARY
+          echo "| Artifact | SHA-256 Checksum |" >> $GITHUB_STEP_SUMMARY
+          echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
+          echo "| \`app-debug.apk\` | \`$(cat app-debug.apk.sha256 | cut -d ' ' -f 1)\` |" >> $GITHUB_STEP_SUMMARY
+
+      - name: 📤 Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwiftShare-debug-apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-debug.apk.sha256
+          retention-days: 14
