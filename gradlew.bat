@@ -1,7 +1,7 @@
 @if "%DEBUG%" == "" @echo off
 @rem ##########################################################################
 @rem
-@rem  Gradle startup script for Windows
+@rem  Gradle startup script for Windows (with Auto-Detected JDK/JBR and User Home)
 @rem
 @rem ##########################################################################
 
@@ -16,9 +16,51 @@ set APP_HOME=%DIRNAME%
 @rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
 set DEFAULT_JVM_OPTS=
 
-@rem Find java.exe
+@rem Auto-configure GRADLE_USER_HOME to local project folder if not set
+if not defined GRADLE_USER_HOME (
+    set "GRADLE_USER_HOME=%APP_HOME%\.gradle_home"
+)
+
+@rem Auto-detect JAVA_HOME if not already set in environment
 if defined JAVA_HOME goto findJavaFromJavaHome
 
+if exist "C:\Program Files\Android\Android Studio\jbr\bin\java.exe" (
+    set "JAVA_HOME=C:\Program Files\Android\Android Studio\jbr"
+    goto findJavaFromJavaHome
+)
+
+if exist "C:\Program Files\Android\Android Studio\jre\bin\java.exe" (
+    set "JAVA_HOME=C:\Program Files\Android\Android Studio\jre"
+    goto findJavaFromJavaHome
+)
+
+if exist "%LOCALAPPDATA%\Programs\Android Studio\jbr\bin\java.exe" (
+    set "JAVA_HOME=%LOCALAPPDATA%\Programs\Android Studio\jbr"
+    goto findJavaFromJavaHome
+)
+
+for /d %%D in ("C:\Program Files\Java\jdk-17*") do (
+    if exist "%%D\bin\java.exe" (
+        set "JAVA_HOME=%%D"
+        goto findJavaFromJavaHome
+    )
+)
+
+for /d %%D in ("C:\Program Files\Eclipse Adoptium\jdk-17*") do (
+    if exist "%%D\bin\java.exe" (
+        set "JAVA_HOME=%%D"
+        goto findJavaFromJavaHome
+    )
+)
+
+for /d %%D in ("C:\Program Files\Microsoft\jdk-17*") do (
+    if exist "%%D\bin\java.exe" (
+        set "JAVA_HOME=%%D"
+        goto findJavaFromJavaHome
+    )
+)
+
+@rem Find java.exe from PATH as fallback
 set JAVA_EXE=java.exe
 %JAVA_EXE% -version >NUL 2>&1
 if "%ERRORLEVEL%" == "0" goto init
@@ -26,8 +68,8 @@ if "%ERRORLEVEL%" == "0" goto init
 echo.
 echo ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
 echo.
-echo Please set the JAVA_HOME variable in your environment to match the
-echo location of your Java installation.
+echo Please set the JAVA_HOME variable in your environment or install Android Studio / JDK 17+.
+echo.
 
 goto fail
 
@@ -42,6 +84,7 @@ echo ERROR: JAVA_HOME is set to an invalid directory: %JAVA_HOME%
 echo.
 echo Please set the JAVA_HOME variable in your environment to match the
 echo location of your Java installation.
+echo.
 
 goto fail
 
